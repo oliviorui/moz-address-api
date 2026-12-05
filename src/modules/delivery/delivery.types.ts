@@ -93,3 +93,48 @@ export interface DeliveryRepository {
     originZoneCode: string
   ): Promise<DeliveryRateRecord[]>;
 }
+
+export interface DeliveryZoneSummary {
+  code: string;
+  name: string;
+}
+
+export interface DeliveryQuoteDetails {
+  amount: number;
+  currency: string;
+  rateVersion: number;
+  originZoneCode: string;
+}
+
+export interface DeliveryQuoteSuccess {
+  status: "COVERED";
+  covered: true;
+  zone: DeliveryZoneSummary;
+  delivery: DeliveryQuoteDetails;
+}
+
+export type DeliveryQuoteFailureStatus =
+  | "OUTSIDE_COVERAGE"
+  | "AMBIGUOUS_ZONE"
+  | "ZONE_INACTIVE"
+  | "ZONE_UNVERIFIED"
+  | "ORIGIN_UNAVAILABLE"
+  | "NO_ACTIVE_RATE_VERSION"
+  | "AMBIGUOUS_RATE_VERSION"
+  | "RATE_NOT_FOUND";
+
+export interface DeliveryQuoteFailure {
+  status: DeliveryQuoteFailureStatus;
+  covered: false;
+  zone?: DeliveryZoneSummary;
+  zones?: DeliveryZoneSummary[];
+}
+
+export type DeliveryQuoteResult =
+  | DeliveryQuoteSuccess
+  | DeliveryQuoteFailure;
+
+export interface DeliveryServiceOptions {
+  originZoneCode?: string;
+  clock?: () => Date;
+}
