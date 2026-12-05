@@ -49,8 +49,11 @@ export async function registerRoutes(
     "onSend",
     async (_request, reply, payload) => {
       if (
-        reply.statusCode === 200 ||
-        reply.statusCode === 304
+        (
+          reply.statusCode === 200 ||
+          reply.statusCode === 304
+        ) &&
+        !reply.hasHeader("cache-control")
       ) {
         reply.header(
           "cache-control",

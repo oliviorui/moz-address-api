@@ -23,7 +23,7 @@ function summarizeZone(
   };
 }
 
-function parseRateAmount(amount: string): number {
+export function parseRateAmount(amount: string): number {
   if (!/^\d{1,10}\.\d{2}$/.test(amount)) {
     throw new Error("Invalid delivery rate amount.");
   }

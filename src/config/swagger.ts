@@ -84,6 +84,12 @@ async function swaggerPlugin(
           name: "Sources",
           description:
             "Dataset source metadata."
+        },
+        {
+          name: "Delivery",
+
+          description:
+            "Verified delivery zones, geographic coverage, current delivery rates and GPS-based delivery quotes."
         }
       ]
     }
