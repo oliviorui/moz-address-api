@@ -42,6 +42,7 @@
     "db:seed": "prisma db seed",
     "db:seed:all": "npm run data:build && tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "db:verify:delivery": "tsx scripts/verify-delivery-persistence.ts",
     "data:reconcile": "tsx scripts/reconcile-province.ts",
     "data:promote": "tsx scripts/promote-reconciled.ts",
     "data:build": "tsx scripts/build-data.ts",
