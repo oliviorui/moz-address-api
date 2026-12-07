@@ -1,7 +1,7 @@
 {
   "name": "moz-address-api",
-  "version": "1.1.0",
-  "description": "Open-source REST API and dataset for Mozambique's administrative divisions.",
+  "version": "1.2.0",
+  "description": "Open-source REST API and dataset for Mozambique's administrative divisions, geographic delivery zones and versioned delivery pricing.",
   "keywords": [
     "mozambique",
     "address",
@@ -10,7 +10,13 @@
     "districts",
     "administrative-posts",
     "localities",
-    "open-data"
+    "open-data",
+    "delivery",
+    "logistics",
+    "geojson",
+    "geospatial",
+    "e-commerce",
+    "neighborhoods"
   ],
   "license": "MIT",
   "author": "Olívio Rui Cumbe",
