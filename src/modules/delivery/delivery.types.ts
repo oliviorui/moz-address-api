@@ -72,6 +72,12 @@ export interface DeliveryRateRecord {
 }
 
 export interface DeliveryRepository {
+  withSnapshot?<T>(
+    operation: (
+      repository: DeliveryRepository
+    ) => Promise<T>
+  ): Promise<T>;
+
   listZones(): Promise<DeliveryZoneRecord[]>;
 
   findZoneByCode(

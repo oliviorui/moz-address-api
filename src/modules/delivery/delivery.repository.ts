@@ -20,6 +20,8 @@ type DeliveryDatabase = Pick<
   | "deliveryZone"
   | "deliveryRateVersion"
   | "deliveryRate"
+> & Partial<
+  Pick<PrismaClient, "$transaction">
 >;
 
 function mapZone(
@@ -60,6 +62,30 @@ export class PrismaDeliveryRepository
   constructor(
     private readonly db: DeliveryDatabase
   ) {}
+
+  async withSnapshot<T>(
+    operation: (
+      repository: DeliveryRepository
+    ) => Promise<T>
+  ): Promise<T> {
+    if (!this.db.$transaction) {
+      return operation(this);
+    }
+
+    return this.db.$transaction(
+      async (tx) => {
+        const repository =
+          new PrismaDeliveryRepository(tx);
+
+        return operation(repository);
+      },
+      {
+        isolationLevel: "RepeatableRead",
+        maxWait: 5_000,
+        timeout: 15_000
+      }
+    );
+  }
 
   async listZones(): Promise<DeliveryZoneRecord[]> {
     const zones = await this.db.deliveryZone.findMany({
@@ -149,4 +175,17 @@ export class PrismaDeliveryRepository
 
     return rates.map(mapRate);
   }
+}
+
+export async function withDeliverySnapshot<T>(
+  repository: DeliveryRepository,
+  operation: (
+    repository: DeliveryRepository
+  ) => Promise<T>
+): Promise<T> {
+  if (repository.withSnapshot) {
+    return repository.withSnapshot(operation);
+  }
+
+  return operation(repository);
 }

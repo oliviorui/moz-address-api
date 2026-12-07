@@ -3,6 +3,10 @@ import {
   validateCoordinates
 } from "./delivery.geometry.js";
 
+import {
+  withDeliverySnapshot
+} from "./delivery.repository.js";
+
 import type {
   DeliveryCoordinates,
   DeliveryGeometryZone,
@@ -62,8 +66,21 @@ export class DeliveryService {
   ): Promise<DeliveryQuoteResult> {
     validateCoordinates(coordinates);
 
-    const zones =
-      await this.repository.listZones();
+    return withDeliverySnapshot(
+      this.repository,
+      (repository) =>
+        this.quoteWithRepository(
+          coordinates,
+          repository
+        )
+    );
+  }
+
+  private async quoteWithRepository(
+    coordinates: DeliveryCoordinates,
+    repository: DeliveryRepository
+  ): Promise<DeliveryQuoteResult> {
+    const zones = await repository.listZones();
 
     const resolution = resolveDeliveryZone(
       coordinates,
@@ -103,7 +120,6 @@ export class DeliveryService {
     }
 
     const destination = resolution.zone;
-
     const zone = summarizeZone(destination);
 
     const origin = zones.find(
@@ -131,7 +147,7 @@ export class DeliveryService {
     }
 
     const versions =
-      await this.repository.listActiveRateVersions(
+      await repository.listActiveRateVersions(
         referenceDate
       );
 
@@ -153,7 +169,18 @@ export class DeliveryService {
 
     const version = versions[0]!;
 
-    const rate = await this.repository.findRate(
+    if (
+      version.status !== "ACTIVE" ||
+      version.currency !== "MZN" ||
+      !Number.isSafeInteger(version.version) ||
+      version.version <= 0
+    ) {
+      throw new Error(
+        "Invalid active delivery rate version."
+      );
+    }
+
+    const rate = await repository.findRate(
       version.id,
       this.originZoneCode,
       destination.code

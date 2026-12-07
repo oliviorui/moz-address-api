@@ -3,6 +3,10 @@ import type {
 } from "fastify";
 
 import {
+  withDeliverySnapshot
+} from "./delivery.repository.js";
+
+import {
   DeliveryService,
   DEFAULT_DELIVERY_ORIGIN,
   parseRateAmount
@@ -106,16 +110,194 @@ export async function deliveryRoutes(
   );
 
   /*
-   * GET /zones
-   */
+  * GET /rates
+  */
+  app.get(
+    "/rates",
+    {
+      schema: deliveryRouteSchemas.rates
+    },
+    async (_request, reply) => {
+      const result = await withDeliverySnapshot(
+        repository,
+        async (snapshot) => {
+          const referenceDate = clock();
+
+          if (
+            !Number.isFinite(
+              referenceDate.getTime()
+            )
+          ) {
+            throw new RangeError(
+              "Invalid reference date."
+            );
+          }
+
+          const versions =
+            await snapshot.listActiveRateVersions(
+              referenceDate
+            );
+
+          if (versions.length === 0) {
+            return {
+              statusCode: 503 as const,
+              body: {
+                error: "NO_ACTIVE_RATE_VERSION",
+                message:
+                  "No active delivery rate version is available."
+              }
+            };
+          }
+
+          if (versions.length > 1) {
+            return {
+              statusCode: 503 as const,
+              body: {
+                error: "AMBIGUOUS_RATE_VERSION",
+                message:
+                  "Multiple active delivery rate versions were found."
+              }
+            };
+          }
+
+          const version = versions[0]!;
+
+          const zones = await snapshot.listZones();
+
+          const publicZones =
+            zones.filter(isPublicZone);
+
+          const publicZoneCodes = new Set(
+            publicZones.map((zone) => zone.code)
+          );
+
+          if (
+            !publicZoneCodes.has(
+              DEFAULT_DELIVERY_ORIGIN
+            )
+          ) {
+            return {
+              statusCode: 503 as const,
+              body: {
+                error: "ORIGIN_UNAVAILABLE",
+                message:
+                  "The reference delivery origin is unavailable."
+              }
+            };
+          }
+
+          const rates = await snapshot.listRates(
+            version.id,
+            DEFAULT_DELIVERY_ORIGIN
+          );
+
+          const data = rates
+            .filter((rate) =>
+              publicZoneCodes.has(
+                rate.destinationZoneCode
+              )
+            )
+            .map((rate) => {
+              if (
+                rate.versionId !== version.id ||
+                rate.originZoneCode !==
+                  DEFAULT_DELIVERY_ORIGIN
+              ) {
+                throw new Error(
+                  "Inconsistent delivery rate record."
+                );
+              }
+
+              return {
+                originZoneCode:
+                  rate.originZoneCode,
+
+                destinationZoneCode:
+                  rate.destinationZoneCode,
+
+                amount:
+                  parseRateAmount(rate.amount)
+              };
+            });
+
+          const ratedZoneCodes = new Set(
+            data.map(
+              (rate) => rate.destinationZoneCode
+            )
+          );
+
+          const missingRates = publicZones.filter(
+            (zone) =>
+              !ratedZoneCodes.has(zone.code)
+          );
+
+          if (missingRates.length > 0) {
+            return {
+              statusCode: 503 as const,
+              body: {
+                error: "INCOMPLETE_RATE_TABLE",
+                message:
+                  "Delivery rates are missing for one or more active zones."
+              }
+            };
+          }
+
+          if (
+            ratedZoneCodes.size !== data.length
+          ) {
+            throw new Error(
+              "Duplicate delivery rates detected."
+            );
+          }
+
+          const body =
+            deliveryRatesResponseSchema.parse({
+              rateVersion: {
+                version: version.version,
+                name: version.name,
+                currency: version.currency,
+                status: version.status,
+
+                validFrom:
+                  version.validFrom?.toISOString() ??
+                  null,
+
+                validUntil:
+                  version.validUntil?.toISOString() ??
+                  null
+              },
+
+              originZoneCode:
+                DEFAULT_DELIVERY_ORIGIN,
+
+              data,
+
+              total: data.length
+            });
+
+          return {
+            statusCode: 200 as const,
+            body
+          };
+        }
+      );
+
+      return reply
+        .status(result.statusCode)
+        .send(result.body);
+    }
+  );
+
+  /*
+  * GET /zones
+  */
   app.get(
     "/zones",
     {
       schema: deliveryRouteSchemas.zones
     },
     async () => {
-      const zones =
-        await repository.listZones();
+      const zones = await repository.listZones();
 
       const data = zones
         .filter(isPublicZone)
@@ -202,170 +384,6 @@ export async function deliveryRoutes(
       }
 
       return serializeZone(zone);
-    }
-  );
-
-  /*
-   * GET /rates
-   */
-  app.get(
-    "/rates",
-    {
-      schema: deliveryRouteSchemas.rates
-    },
-    async (_request, reply) => {
-      const referenceDate = clock();
-
-      if (
-        !Number.isFinite(
-          referenceDate.getTime()
-        )
-      ) {
-        throw new RangeError(
-          "Invalid reference date."
-        );
-      }
-
-      const versions =
-        await repository.listActiveRateVersions(
-          referenceDate
-        );
-
-      if (versions.length === 0) {
-        return reply
-          .status(503)
-          .send({
-            error: "NO_ACTIVE_RATE_VERSION",
-
-            message:
-              "No active delivery rate version is available."
-          });
-      }
-
-      if (versions.length > 1) {
-        return reply
-          .status(503)
-          .send({
-            error: "AMBIGUOUS_RATE_VERSION",
-
-            message:
-              "Multiple active delivery rate versions were found."
-          });
-      }
-
-      const version = versions[0]!;
-
-      const zones =
-        await repository.listZones();
-
-      const publicZones = zones.filter(
-        isPublicZone
-      );
-
-      const publicZoneCodes = new Set(
-        publicZones.map((zone) => zone.code)
-      );
-
-      if (
-        !publicZoneCodes.has(
-          DEFAULT_DELIVERY_ORIGIN
-        )
-      ) {
-        return reply
-          .status(503)
-          .send({
-            error: "ORIGIN_UNAVAILABLE",
-
-            message:
-              "The reference delivery origin is unavailable."
-          });
-      }
-
-      const rates =
-        await repository.listRates(
-          version.id,
-          DEFAULT_DELIVERY_ORIGIN
-        );
-
-      const data = rates
-        .filter((rate) =>
-          publicZoneCodes.has(
-            rate.destinationZoneCode
-          )
-        )
-        .map((rate) => {
-          if (
-            rate.versionId !== version.id ||
-            rate.originZoneCode !==
-              DEFAULT_DELIVERY_ORIGIN
-          ) {
-            throw new Error(
-              "Inconsistent delivery rate record."
-            );
-          }
-
-          return {
-            originZoneCode:
-              rate.originZoneCode,
-
-            destinationZoneCode:
-              rate.destinationZoneCode,
-
-            amount:
-              parseRateAmount(rate.amount)
-          };
-        });
-
-      const ratedZoneCodes = new Set(
-        data.map(
-          (rate) => rate.destinationZoneCode
-        )
-      );
-
-      const missingRates = publicZones.filter(
-        (zone) => !ratedZoneCodes.has(zone.code)
-      );
-
-      if (missingRates.length > 0) {
-        return reply
-          .status(503)
-          .send({
-            error: "INCOMPLETE_RATE_TABLE",
-
-            message:
-              "Delivery rates are missing for one or more active zones."
-          });
-      }
-
-      if (ratedZoneCodes.size !== data.length) {
-        throw new Error(
-          "Duplicate delivery rates detected."
-        );
-      }
-
-      return deliveryRatesResponseSchema.parse({
-        rateVersion: {
-          version: version.version,
-          name: version.name,
-          currency: version.currency,
-          status: version.status,
-
-          validFrom:
-            version.validFrom?.toISOString() ??
-            null,
-
-          validUntil:
-            version.validUntil?.toISOString() ??
-            null
-        },
-
-        originZoneCode:
-          DEFAULT_DELIVERY_ORIGIN,
-
-        data,
-
-        total: data.length
-      });
     }
   );
 
