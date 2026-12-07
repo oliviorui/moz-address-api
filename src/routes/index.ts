@@ -3,6 +3,22 @@ import type {
 } from "fastify";
 
 import {
+  prisma
+} from "../lib/prisma.js";
+
+import {
+  deliveryRoutes
+} from "../modules/delivery/delivery.routes.js";
+
+import {
+  PrismaDeliveryRepository
+} from "../modules/delivery/delivery.repository.js";
+
+import type {
+  DeliveryRepository
+} from "../modules/delivery/delivery.types.js";
+
+import {
   env
 } from "../config/env.js";
 
@@ -38,8 +54,13 @@ import {
   coverageRoutes
 } from "../modules/coverage/coverage.routes.js";
 
+export interface RegisterRoutesOptions {
+  deliveryRepository?: DeliveryRepository;
+}
+
 export async function registerRoutes(
-  app: FastifyInstance
+  app: FastifyInstance,
+  options: RegisterRoutesOptions = {}
 ) {
   /*
    * The data only changes when the database is seeded,
@@ -121,4 +142,15 @@ export async function registerRoutes(
       prefix: "/coverage"
     }
   );
+
+  await app.register(
+  deliveryRoutes,
+  {
+    prefix: "/delivery",
+
+    repository:
+      options.deliveryRepository ??
+      new PrismaDeliveryRepository(prisma)
+  }
+);
 }

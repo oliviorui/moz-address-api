@@ -34,10 +34,15 @@ import {
   registerRoutes
 } from "./routes/index.js";
 
+import type {
+  DeliveryRepository
+} from "./modules/delivery/delivery.types.js";
+
 export type BuildAppOptions = {
   trustProxy?: TrustProxy;
   clientIpHeader?: string;
   checkDatabase?: () => Promise<void>;
+  deliveryRepository?: DeliveryRepository;
 };
 
 export function buildApp(
@@ -158,7 +163,7 @@ export function buildApp(
               packageJson.version,
 
             description:
-              "Open-source API for Mozambique's administrative divisions.",
+              "Open-source API for Mozambique's administrative divisions, geographic delivery zones and delivery rates.",
 
             status: "ok",
 
@@ -231,7 +236,14 @@ export function buildApp(
       await instance.register(
         registerRoutes,
         {
-          prefix: "/api/v1"
+          prefix: "/api/v1",
+
+          ...(options.deliveryRepository
+            ? {
+                deliveryRepository:
+                  options.deliveryRepository
+              }
+            : {})
         }
       );
     }
