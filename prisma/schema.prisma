@@ -281,3 +281,83 @@ model LocalitySource {
   @@index([sourceId])
   @@map("locality_sources")
 }
+
+enum DeliveryGeometryStatus {
+  DRAFT_UNVERIFIED
+  VERIFIED
+}
+
+enum DeliveryRateVersionStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model DeliveryZone {
+  code String @id
+  name String
+  slug String @unique
+
+  description String?
+  color       String?
+
+  geometry        Json
+  geometryVersion Int  @default(1)
+
+  geometryStatus DeliveryGeometryStatus @default(DRAFT_UNVERIFIED)
+
+  isActive Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  outgoingRates DeliveryRate[] @relation("DeliveryOrigin")
+  incomingRates DeliveryRate[] @relation("DeliveryDestination")
+
+  @@index([isActive])
+  @@index([geometryStatus])
+  @@map("delivery_zones")
+}
+
+model DeliveryRateVersion {
+  id      String @id @default(cuid())
+  version Int    @unique
+
+  name     String
+  currency String @default("MZN")
+
+  status DeliveryRateVersionStatus @default(DRAFT)
+
+  validFrom  DateTime?
+  validUntil DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rates DeliveryRate[]
+
+  @@index([status])
+  @@map("delivery_rate_versions")
+}
+
+model DeliveryRate {
+  id String @id @default(cuid())
+
+  versionId           String
+  originZoneCode      String
+  destinationZoneCode String
+
+  amount Decimal @db.Decimal(12, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  version         DeliveryRateVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  originZone      DeliveryZone        @relation("DeliveryOrigin", fields: [originZoneCode], references: [code], onDelete: Restrict)
+  destinationZone DeliveryZone        @relation("DeliveryDestination", fields: [destinationZoneCode], references: [code], onDelete: Restrict)
+
+  @@unique([versionId, originZoneCode, destinationZoneCode])
+  @@index([originZoneCode])
+  @@index([destinationZoneCode])
+  @@map("delivery_rates")
+}

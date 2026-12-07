@@ -40,3 +40,6 @@ data/generated/
 
 # Dataset export (npm run data:export)
 release/
+
+# Local database backups
+.backups/

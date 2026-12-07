@@ -4,7 +4,7 @@
 [![Code license: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 [![Data license: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-blue.svg)](DATA_LICENSE.md)
 
-Open-source REST API and canonical dataset for Mozambique's administrative divisions.
+Open-source REST API and canonical dataset for Mozambique's administrative divisions, with geographic delivery zones and versioned delivery pricing.
 
 The project provides structured, source-aware location data for applications such as e-commerce, logistics, delivery systems, address forms, ERPs, CRMs, fintech and public-sector software.
 
@@ -111,6 +111,141 @@ GET /api/v1/coverage
 District routes also expose related administrative posts, localities and neighborhoods where available.
 
 For the complete live route contract, use the generated OpenAPI documentation.
+
+## Delivery API
+
+The Delivery API provides geographic coverage detection and
+versioned delivery pricing for e-commerce and logistics applications.
+
+The initial coverage includes 12 delivery zones across the Greater
+Maputo area, including Maputo, Matola, surrounding areas and Catembe.
+
+Delivery zones are custom logistics areas and do not necessarily
+follow official administrative boundaries.
+
+### Endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/v1/delivery/zones` | List active delivery zones |
+| GET | `/api/v1/delivery/zones/:code` | Get a delivery zone |
+| GET | `/api/v1/delivery/zones/geojson` | Get active geographic coverage |
+| GET | `/api/v1/delivery/rates` | Get the active delivery rate table |
+| GET | `/api/v1/delivery/quote` | Calculate a delivery quote |
+
+### Delivery rates V1
+
+The reference origin is Z01 (Maputo Central).
+All amounts are expressed in Mozambican meticais (MZN).
+
+| Code | Delivery zone | Amount (MZN) |
+| --- | --- | ---: |
+| Z01 | Maputo Central | 100 |
+| Z02 | São Dâmaso / Machava | 200 |
+| Z03 | Matola / Jamo | 250 |
+| Z04 | Matola Sul / Costa | 250 |
+| Z05 | Matxume / Belo Horizonte | 350 |
+| Z06 | Nkobe / Matlemele | 300 |
+| Z07 | Boquisso / Mabilinga | 400 |
+| Z08 | Zimpeto / Laulane | 200 |
+| Z09 | Mahotas / Albasine | 200 |
+| Z10 | Magoanine | 250 |
+| Z11 | Michafutene / Marracuene | 400 |
+| Z12 | Catembe | 300 |
+
+These are the initial configured rates, not official transport tariffs.
+Use the rates endpoint to retrieve current pricing.
+
+### Calculate a delivery quote
+
+```http
+GET /api/v1/delivery/quote?lat=-25.9692&lng=32.5732
+```
+
+Example response:
+
+```json
+{
+  "status": "COVERED",
+  "covered": true,
+  "zone": {
+    "code": "Z01",
+    "name": "Maputo Central"
+  },
+  "delivery": {
+    "amount": 100,
+    "currency": "MZN",
+    "rateVersion": 1,
+    "originZoneCode": "Z01"
+  }
+}
+```
+
+Coordinates must use WGS84 decimal degrees.
+
+- `lat`: latitude between -90 and 90.
+- `lng`: longitude between -180 and 180.
+
+GeoJSON coordinates use longitude, latitude order.
+
+### Quote statuses
+
+| Status | HTTP | Meaning |
+| --- | ---: | --- |
+| `COVERED` | 200 | A valid delivery quote is available |
+| `OUTSIDE_COVERAGE` | 200 | Location is outside all delivery zones |
+| `AMBIGUOUS_ZONE` | 200 | Location matches multiple zones |
+| `ZONE_INACTIVE` | 200 | Destination zone is inactive |
+| `ZONE_UNVERIFIED` | 200 | Destination geometry is unverified |
+| `ORIGIN_UNAVAILABLE` | 503 | Reference origin is unavailable |
+| `NO_ACTIVE_RATE_VERSION` | 503 | No active rate version exists |
+| `AMBIGUOUS_RATE_VERSION` | 503 | Multiple active rate versions exist |
+| `RATE_NOT_FOUND` | 503 | No applicable delivery rate exists |
+| `INVALID_COORDINATES` | 400 | Invalid or missing coordinates |
+
+Only responses with `covered: true` contain a valid delivery quote.
+
+### E-commerce integration
+
+Applications should:
+
+1. Obtain the customer's delivery coordinates.
+2. Request a quote from their backend.
+3. Confirm that `covered` is `true`.
+4. Add the delivery amount to the order subtotal.
+5. Store the delivery amount, currency, zone code, origin zone
+   code and rate version with the order.
+
+The backend should validate the quote before confirming an order.
+Do not trust delivery amounts submitted directly by clients.
+
+### Geographic coverage and limitations
+
+- Delivery zones are custom geographic polygons.
+- Zone names are descriptive, not exhaustive neighborhood lists.
+- Locations on shared boundaries may produce ambiguous results.
+- Gaps between zones are treated as outside coverage.
+- Pricing is zone-based, not distance-based.
+- The initial rate table uses a single reference origin.
+- Geographic verification represents project-level approval,
+  not official administrative certification.
+
+### Consistency and caching
+
+Delivery quotes and rate tables use consistent database snapshots.
+
+Delivery endpoints return `Cache-Control: no-store` and do not
+expose ETags, preventing clients from reusing stale delivery quotes.
+
+### Delivery dataset
+
+The canonical delivery dataset is maintained under `data/delivery/`.
+
+Delivery seeding and activation are separate from administrative
+data seeding. Activation requires explicit geographic and
+production approval.
+
+See [Delivery dataset documentation](data/delivery/README.md).
 
 ## OpenAPI / Swagger
 
@@ -304,7 +439,16 @@ npm start
 
 The `Dockerfile` builds an image that contains only what the API needs to run. Its `setup` target has the tools for migrations and seeding.
 
-Responses are compressed, and successful API responses include `Cache-Control` and an `ETag`, so clients can reuse them and receive `304 Not Modified` when nothing has changed. Reduce `CACHE_MAX_AGE_SECONDS` if you re-seed often.
+Responses are compressed. Successful administrative API responses
+support caching through `Cache-Control`, weak ETags and
+`304 Not Modified` responses.
+
+Delivery endpoints use `Cache-Control: no-store` and do not expose
+ETags because delivery pricing and coverage must not be served
+from stale client caches.
+
+Reduce `CACHE_MAX_AGE_SECONDS` if you re-seed administrative
+data often.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

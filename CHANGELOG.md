@@ -2,17 +2,62 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.2.0 - 2026-12-07
 
 ### Added
 
+- Geographic delivery coverage for 12 logistics zones across
+  the Greater Maputo area.
+- Versioned delivery rates in MZN.
+- Delivery zone, rate and geographic quote endpoints.
+- GeoJSON export of active delivery zones.
+- PostgreSQL persistence for delivery zones and rate versions.
+- Geographic validation and overlap detection.
+- Separate delivery dataset validation and seeding commands.
+- Controlled delivery activation with dry-run support,
+  explicit approval and pre-activation backups.
+- Read-only delivery persistence and activation verification.
+- OpenAPI documentation for all five delivery endpoints.
+- 162 automated delivery tests.
 - The address of the public API in the README.
-- `CLIENT_IP_HEADER`, for platforms that report the client address in a header set by a CDN.
+- `CLIENT_IP_HEADER`, for platforms that report the client
+  address in a header set by a CDN.
+
+### Changed
+
+- Request logging excludes URL query strings to reduce
+  exposure of customer delivery coordinates.
+- Delivery endpoints explicitly disable response caching
+  and ETags.
 
 ### Fixed
 
-- On Render, all clients shared a single rate limit because the API saw every request as coming from `127.0.0.1`.
-- `GET /api/v1/coverage` reported national layers as `COMPLETE` at 100% while province coverage had not been loaded. Their target is now unknown until it has.
+- Geographic overlaps between delivery zones.
+- Monetary precision validation for delivery rates.
+- Incomplete and inconsistent delivery rate handling.
+- Transactional consistency of delivery quotes and rate tables.
+- On Render, all clients shared a single rate limit because
+  the API saw every request as coming from `127.0.0.1`.
+- `GET /api/v1/coverage` reported national layers as
+  `COMPLETE` at 100% while province coverage had not been loaded.
+  Their target is now unknown until it has.
+
+### Validation
+
+- 227 automated tests: 226 passed, one platform-specific
+  test skipped on Windows, zero failures.
+- All five delivery endpoints verified against active
+  PostgreSQL data using the local API server.
+- 12 active delivery zones and 12 active rates verified.
+
+### Upgrade notes
+
+Apply the existing Prisma migrations before starting the
+new API version.
+
+Delivery activation is an explicit administrative operation.
+Existing active delivery installations must not run the
+delivery seed or activation commands again.
 
 ## 1.1.0 - 2026-11-02
 

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "currency": "MZN",
+  "originZoneCode": "Z01",
+  "rates": [
+    {
+      "zoneCode": "Z01",
+      "amount": 100
+    },
+    {
+      "zoneCode": "Z02",
+      "amount": 200
+    },
+    {
+      "zoneCode": "Z03",
+      "amount": 250
+    },
+    {
+      "zoneCode": "Z04",
+      "amount": 250
+    },
+    {
+      "zoneCode": "Z05",
+      "amount": 350
+    },
+    {
+      "zoneCode": "Z06",
+      "amount": 300
+    },
+    {
+      "zoneCode": "Z07",
+      "amount": 400
+    },
+    {
+      "zoneCode": "Z08",
+      "amount": 200
+    },
+    {
+      "zoneCode": "Z09",
+      "amount": 200
+    },
+    {
+      "zoneCode": "Z10",
+      "amount": 250
+    },
+    {
+      "zoneCode": "Z11",
+      "amount": 400
+    },
+    {
+      "zoneCode": "Z12",
+      "amount": 300
+    }
+  ]
+}

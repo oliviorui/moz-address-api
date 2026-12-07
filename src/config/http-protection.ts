@@ -104,12 +104,13 @@ export function serializeRequest(
   },
   headerName: string
 ) {
+  const pathname = request.url.split("?")[0] ?? "/";
+
   return {
     method: request.method,
-    url: request.url,
+    url: pathname,
     host: request.host,
-    remoteAddress:
-      getClientIp(request, headerName)
+    remoteAddress: getClientIp(request, headerName)
   };
 }
 
