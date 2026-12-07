@@ -63,7 +63,11 @@ export const deliveryRatesSchema = z.object({
   rates: z.array(
     z.object({
       zoneCode: zoneCodeSchema,
-      amount: z.number().int().positive()
+      amount: z
+      .number()
+      .int()
+      .positive()
+      .max(9_999_999_999)
     })
   ).length(12)
 });
