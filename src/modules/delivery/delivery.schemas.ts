@@ -13,15 +13,14 @@ export const deliveryCurrencySchema =
 
 export const deliveryAmountSchema = z
   .number()
-  .positive()
+  .min(0.01)
   .max(9999999999.99)
   .refine(
     (value) =>
-      Math.abs(
-        value * 100 - Math.round(value * 100)
-      ) < 0.001,
+      Math.round(value * 100) / 100 === value,
     {
-      message: "Amount must have at most two decimal places."
+      message:
+        "Amount must have at most two decimal places."
     }
   );
 

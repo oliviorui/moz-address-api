@@ -336,6 +336,44 @@ describe("Delivery quote response schemas", () => {
     );
   });
 
+  it("enforces exact monetary precision", () => {
+    const validAmounts = [
+      0.01,
+      0.29,
+      100,
+      100.50,
+      250.99,
+      9999999999.99
+    ];
+
+    const invalidAmounts = [
+      0,
+      -100,
+      0.000001,
+      0.009,
+      100.001,
+      100.000001,
+      250.999,
+      10000000000
+    ];
+
+    for (const amount of validAmounts) {
+      assert.equal(
+        deliveryAmountSchema.safeParse(amount).success,
+        true,
+        `Expected valid amount: ${amount}`
+      );
+    }
+
+    for (const amount of invalidAmounts) {
+      assert.equal(
+        deliveryAmountSchema.safeParse(amount).success,
+        false,
+        `Expected invalid amount: ${amount}`
+      );
+    }
+  });
+
   it("accepts ambiguous zone responses", () => {
     assert.equal(
       deliveryQuoteResponseSchema.safeParse({

@@ -155,6 +155,95 @@ describe("Delivery application integration", () => {
     }
   });
 
+  it("does not expose ETags for delivery responses", async (t) => {
+    const app = createApp();
+
+    t.after(() => app.close());
+
+    for (const path of [
+      "/zones",
+      "/zones/geojson",
+      "/zones/Z01",
+      "/rates",
+      "/quote?lat=-25.5&lng=32.5"
+    ]) {
+      const response = await app.inject(
+        `${prefix}${path}`
+      );
+
+      assert.equal(response.statusCode, 200);
+
+      assert.equal(
+        response.headers.etag,
+        undefined
+      );
+
+      assert.equal(
+        response.headers["cache-control"],
+        "no-store"
+      );
+    }
+  });
+
+  it("returns a complete quote for conditional requests", async (t) => {
+    const app = createApp();
+
+    t.after(() => app.close());
+
+    const response = await app.inject({
+      method: "GET",
+
+      url:
+        `${prefix}/quote?lat=-25.5&lng=32.5`,
+
+      headers: {
+        "if-none-match": "*",
+
+        "if-modified-since":
+          new Date().toUTCString()
+      }
+    });
+
+    assert.equal(response.statusCode, 200);
+
+    const body = response.json();
+
+    assert.equal(body.status, "COVERED");
+    assert.equal(body.covered, true);
+    assert.equal(body.delivery.amount, 100);
+
+    assert.equal(
+      response.headers.etag,
+      undefined
+    );
+  });
+
+  it("rejects incomplete delivery rate tables", async (t) => {
+    const repository = createRepository();
+
+    repository.listRates = async () => [];
+
+    const app = createApp(repository);
+
+    t.after(() => app.close());
+
+    const response = await app.inject(
+      `${prefix}/rates`
+    );
+
+    assert.equal(response.statusCode, 503);
+
+    assert.equal(
+      response.json().error,
+      "INCOMPLETE_RATE_TABLE"
+    );
+
+    assert.equal(
+      response.headers["cache-control"],
+      "no-store"
+    );
+  });
+
   it("returns a complete quote through the main application", async (t) => {
     const app = createApp();
 

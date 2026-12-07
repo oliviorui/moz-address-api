@@ -85,11 +85,23 @@ export async function deliveryRoutes(
    */
   app.addHook(
     "onRequest",
-    async (_request, reply) => {
+    async (request, reply) => {
+      delete request.headers["if-none-match"];
+      delete request.headers["if-modified-since"];
+
       reply.header(
         "cache-control",
         "no-store"
       );
+    }
+  );
+
+  app.addHook(
+    "onSend",
+    async (_request, reply, payload) => {
+      reply.removeHeader("etag");
+
+      return payload;
     }
   );
 
@@ -303,6 +315,33 @@ export async function deliveryRoutes(
               parseRateAmount(rate.amount)
           };
         });
+
+      const ratedZoneCodes = new Set(
+        data.map(
+          (rate) => rate.destinationZoneCode
+        )
+      );
+
+      const missingRates = publicZones.filter(
+        (zone) => !ratedZoneCodes.has(zone.code)
+      );
+
+      if (missingRates.length > 0) {
+        return reply
+          .status(503)
+          .send({
+            error: "INCOMPLETE_RATE_TABLE",
+
+            message:
+              "Delivery rates are missing for one or more active zones."
+          });
+      }
+
+      if (ratedZoneCodes.size !== data.length) {
+        throw new Error(
+          "Duplicate delivery rates detected."
+        );
+      }
 
       return deliveryRatesResponseSchema.parse({
         rateVersion: {
