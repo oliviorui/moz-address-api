@@ -1,11 +1,11 @@
-import "dotenv/config";
-
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
+import { env } from "../config/env.js";
+
 import { PrismaClient } from "../generated/prisma/client.js";
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = env.DATABASE_URL;
 
 if (!connectionString) {
   throw new Error(
@@ -14,7 +14,10 @@ if (!connectionString) {
 }
 
 const pool = new Pool({
-  connectionString
+  connectionString,
+
+  connectionTimeoutMillis:
+    env.DATABASE_CONNECTION_TIMEOUT_MS
 });
 
 const adapter = new PrismaPg(pool);

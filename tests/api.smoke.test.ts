@@ -275,14 +275,20 @@ describe("API smoke tests", () => {
   });
 
   it("does not let clients cache health checks", async () => {
-    const response =
-      await app.inject({
-        method: "GET",
-        url: "/health"
-      });
+    const response = await app.inject({
+      method: "GET",
+      url: "/health"
+    });
+
+    assert.equal(response.statusCode, 200);
 
     assert.equal(
       response.headers["cache-control"],
+      "no-store"
+    );
+
+    assert.equal(
+      response.headers.etag,
       undefined
     );
   });
@@ -492,6 +498,145 @@ describe("Error responses", () => {
 });
 
 describe("Health endpoints", () => {
+  it("does not cache readiness responses", async () => {
+    const readyApp = buildApp({
+      checkDatabase: async () => {}
+    });
+
+    try {
+      const response = await readyApp.inject({
+        method: "GET",
+        url: "/health/ready"
+      });
+
+      assert.equal(response.statusCode, 200);
+
+      assert.equal(
+        response.headers["cache-control"],
+        "no-store"
+      );
+
+      assert.equal(
+        response.headers.etag,
+        undefined
+      );
+    } finally {
+      await readyApp.close();
+    }
+  });
+
+  it("does not cache failed readiness responses", async () => {
+    const unreadyApp = buildApp({
+      checkDatabase: async () => {
+        throw new Error("Database unavailable");
+      }
+    });
+
+    try {
+      const response = await unreadyApp.inject({
+        method: "GET",
+        url: "/health/ready"
+      });
+
+      assert.equal(response.statusCode, 503);
+
+      assert.equal(
+        response.headers["cache-control"],
+        "no-store"
+      );
+
+      assert.equal(
+        response.headers.etag,
+        undefined
+      );
+    } finally {
+      await unreadyApp.close();
+    }
+  });
+
+  it("returns fresh responses for conditional health requests", async () => {
+    const readyApp = buildApp({
+      checkDatabase: async () => {}
+    });
+
+    try {
+      for (const url of [
+        "/health",
+        "/health/ready"
+      ]) {
+        const response = await readyApp.inject({
+          method: "GET",
+          url,
+          headers: {
+            "if-none-match": "*",
+            "if-modified-since":
+              "Wed, 01 Jan 2025 00:00:00 GMT"
+          }
+        });
+
+        assert.equal(response.statusCode, 200);
+
+        assert.deepEqual(response.json(), {
+          status: "ok"
+        });
+
+        assert.equal(
+          response.headers["cache-control"],
+          "no-store"
+        );
+
+        assert.equal(
+          response.headers.etag,
+          undefined
+        );
+      }
+    } finally {
+      await readyApp.close();
+    }
+  });
+
+  it("shares concurrent readiness checks", async () => {
+    let calls = 0;
+
+    const readyApp = buildApp({
+      checkDatabase: async () => {
+        calls += 1;
+
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 100);
+        });
+      }
+    });
+
+    try {
+      await readyApp.ready();
+
+      const responses = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          readyApp.inject({
+            method: "GET",
+            url: "/health/ready"
+          })
+        )
+      );
+
+      for (const response of responses) {
+        assert.equal(response.statusCode, 200);
+      }
+
+      assert.equal(calls, 1);
+
+      await readyApp.inject({
+        method: "GET",
+        url: "/health/ready"
+      });
+
+      assert.equal(calls, 2);
+    } finally {
+      await readyApp.close();
+    }
+  });
+
   it("GET /health/ready returns ok when the database responds", async () => {
     const readyApp =
       buildApp({

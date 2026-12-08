@@ -25,6 +25,13 @@ const envSchema = z.object({
     z.string()
       .optional(),
 
+  DATABASE_CONNECTION_TIMEOUT_MS: z.coerce
+  .number()
+  .int()
+  .positive()
+  .max(60_000)
+  .default(15_000),
+
   CORS_ORIGIN:
     z.string()
       .default("*"),
