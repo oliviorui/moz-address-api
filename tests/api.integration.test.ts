@@ -150,7 +150,7 @@ describe("API integration tests", () => {
 
       assert.equal(
         response.headers["cache-control"],
-        "public, max-age=3600"
+        "public, max-age=86400, stale-while-revalidate=604800"
       );
 
       assert.ok(response.headers.etag);
