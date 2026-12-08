@@ -80,6 +80,22 @@ export function buildApp(
       )
   });
 
+  app.addHook(
+    "onSend",
+    async (_request, reply, payload) => {
+      if (reply.statusCode >= 400) {
+        reply.header(
+          "cache-control",
+          "no-store"
+        );
+
+        reply.removeHeader("etag");
+      }
+
+      return payload;
+    }
+  );
+
   app.setErrorHandler<Error & {
     statusCode?: number;
   }>(
@@ -141,6 +157,22 @@ export function buildApp(
 
       await instance.register(
         compress
+      );
+
+      instance.addHook(
+        "onSend",
+        async (_request, reply, payload) => {
+          if (reply.statusCode >= 400) {
+            reply.header(
+              "cache-control",
+              "no-store"
+            );
+
+            reply.removeHeader("etag");
+          }
+
+          return payload;
+        }
       );
 
       await instance.register(

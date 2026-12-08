@@ -41,6 +41,44 @@ after(async () => {
 });
 
 describe("API smoke tests", () => {
+  it(
+    "does not cache unknown routes",
+    async () => {
+      const app = buildApp();
+
+      try {
+        await app.ready();
+
+        for (const url of [
+          "/invalid-route",
+          "/api/v1/invalid-route"
+        ]) {
+          const response = await app.inject({
+            method: "GET",
+            url
+          });
+
+          assert.equal(
+            response.statusCode,
+            404
+          );
+
+          assert.equal(
+            response.headers["cache-control"],
+            "no-store"
+          );
+
+          assert.equal(
+            response.headers.etag,
+            undefined
+          );
+        }
+      } finally {
+        await app.close();
+      }
+    }
+  );
+
   it("GET / returns API metadata", async () => {
     const response =
       await app.inject({
@@ -270,6 +308,11 @@ describe("API smoke tests", () => {
 
     assert.equal(
       response.headers["cache-control"],
+      "no-store"
+    );
+
+    assert.equal(
+      response.headers.etag,
       undefined
     );
   });

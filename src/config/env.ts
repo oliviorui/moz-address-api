@@ -55,12 +55,33 @@ const envSchema = z.object({
     z.string()
       .default("1 minute"),
 
-  CACHE_MAX_AGE_SECONDS:
-    z.coerce
-      .number()
-      .int()
-      .nonnegative()
-      .default(3600)
+    CACHE_MAX_AGE_SECONDS:
+      z.coerce
+        .number()
+        .int()
+        .nonnegative()
+        .default(86400),
+
+    CACHE_STALE_WHILE_REVALIDATE_SECONDS:
+      z.coerce
+        .number()
+        .int()
+        .nonnegative()
+        .default(604800),
+
+    CACHE_SEARCH_MAX_AGE_SECONDS:
+      z.coerce
+        .number()
+        .int()
+        .nonnegative()
+        .default(3600),
+
+    CACHE_SEARCH_STALE_WHILE_REVALIDATE_SECONDS:
+      z.coerce
+        .number()
+        .int()
+        .nonnegative()
+        .default(86400)
 });
 
 export const env =
