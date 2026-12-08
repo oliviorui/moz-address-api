@@ -1,6 +1,6 @@
 {
   "name": "moz-address-api",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Open-source REST API and dataset for Mozambique's administrative divisions, geographic delivery zones and versioned delivery pricing.",
   "keywords": [
     "mozambique",

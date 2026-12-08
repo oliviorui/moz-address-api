@@ -2,6 +2,23 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-08
+
+### Improved
+- API startup diagnostics and database connection timeout.
+- Concurrent readiness checks using single-flight execution.
+- HTTP caching for administrative data and search endpoints.
+- Stale-while-revalidate support.
+
+### Fixed
+- Cache protection for health checks, delivery endpoints and error responses.
+- Docker build context exclusions for local database backups.
+
+### Compatibility
+- No breaking API changes.
+- No database migrations or reseeding required.
+- Existing delivery zones and rates remain unchanged.
+
 ## 1.2.0 - 2026-12-07
 
 ### Added
