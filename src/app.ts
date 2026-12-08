@@ -38,6 +38,12 @@ import type {
   DeliveryRepository
 } from "./modules/delivery/delivery.types.js";
 
+import { performance } from "node:perf_hooks";
+
+import {
+  createSingleFlight
+} from "./lib/single-flight.js";
+
 export type BuildAppOptions = {
   trustProxy?: TrustProxy;
   clientIpHeader?: string;
@@ -48,9 +54,9 @@ export type BuildAppOptions = {
 export function buildApp(
   options: BuildAppOptions = {}
 ) {
-  const checkDatabase =
-    options.checkDatabase ??
-    pingDatabase;
+  const checkDatabase = createSingleFlight(
+    options.checkDatabase ?? pingDatabase
+  );
 
   const clientIpHeader =
     options.clientIpHeader ??
@@ -180,6 +186,19 @@ export function buildApp(
             rateLimit: false
           },
 
+          onRequest: async (request, reply) => {
+            delete request.headers["if-none-match"];
+            delete request.headers["if-modified-since"];
+
+            reply.header("cache-control", "no-store");
+          },
+
+          onSend: async (_request, reply, payload) => {
+            reply.removeHeader("etag");
+
+            return payload;
+          },
+
           schema: {
             tags: ["System"],
 
@@ -204,6 +223,19 @@ export function buildApp(
             rateLimit: false
           },
 
+          onRequest: async (request, reply) => {
+            delete request.headers["if-none-match"];
+            delete request.headers["if-modified-since"];
+
+            reply.header("cache-control", "no-store");
+          },
+
+          onSend: async (_request, reply, payload) => {
+            reply.removeHeader("etag");
+
+            return payload;
+          },
+
           schema: {
             tags: ["System"],
 
@@ -215,10 +247,20 @@ export function buildApp(
           }
         },
         async (request, reply) => {
+          const startedAt = performance.now();
+
           try {
             await checkDatabase();
           } catch (error) {
-            request.log.error(error);
+            request.log.error(
+              {
+                err: error,
+                readinessDurationMs: Math.round(
+                  performance.now() - startedAt
+                )
+              },
+              "Database readiness check failed"
+            );
 
             return reply
               .status(503)
@@ -226,6 +268,15 @@ export function buildApp(
                 status: "unavailable"
               });
           }
+
+          request.log.info(
+            {
+              readinessDurationMs: Math.round(
+                performance.now() - startedAt
+              )
+            },
+            "Database readiness check completed"
+          );
 
           return {
             status: "ok"
