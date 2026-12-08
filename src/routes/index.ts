@@ -1,3 +1,4 @@
+
 import type {
   FastifyInstance
 } from "fastify";
@@ -5,6 +6,11 @@ import type {
 import {
   prisma
 } from "../lib/prisma.js";
+
+import {
+  getCacheControl,
+  type CachePolicy
+} from "../config/cache.js";
 
 import {
   deliveryRoutes
@@ -17,10 +23,6 @@ import {
 import type {
   DeliveryRepository
 } from "../modules/delivery/delivery.types.js";
-
-import {
-  env
-} from "../config/env.js";
 
 import {
   provinceRoutes
@@ -58,17 +60,26 @@ export interface RegisterRoutesOptions {
   deliveryRepository?: DeliveryRepository;
 }
 
-export async function registerRoutes(
+function registerCachePolicy(
   app: FastifyInstance,
-  options: RegisterRoutesOptions = {}
+  policy: CachePolicy
 ) {
-  /*
-   * The data only changes when the database is seeded,
-   * so successful responses can be reused by clients.
-   */
   app.addHook(
     "onSend",
     async (_request, reply, payload) => {
+      if (
+        reply.statusCode >= 400
+      ) {
+        reply.header(
+          "cache-control",
+          "no-store"
+        );
+
+        reply.removeHeader("etag");
+
+        return payload;
+      }
+
       if (
         (
           reply.statusCode === 200 ||
@@ -78,79 +89,113 @@ export async function registerRoutes(
       ) {
         reply.header(
           "cache-control",
-          `public, max-age=${env.CACHE_MAX_AGE_SECONDS}`
+          getCacheControl(policy)
         );
       }
 
       return payload;
     }
   );
+}
 
+export async function registerRoutes(
+  app: FastifyInstance,
+  options: RegisterRoutesOptions = {}
+) {
+  /*
+   * Stable administrative data.
+   */
   await app.register(
-    provinceRoutes,
-    {
-      prefix: "/provinces"
+    async function administrativeRoutes(instance) {
+      registerCachePolicy(
+        instance,
+        "administrative"
+      );
+
+      await instance.register(
+        provinceRoutes,
+        {
+          prefix: "/provinces"
+        }
+      );
+
+      await instance.register(
+        districtRoutes,
+        {
+          prefix: "/districts"
+        }
+      );
+
+      await instance.register(
+        administrativePostRoutes,
+        {
+          prefix: "/administrative-posts"
+        }
+      );
+
+      await instance.register(
+        localityRoutes,
+        {
+          prefix: "/localities"
+        }
+      );
+
+      await instance.register(
+        sourceRoutes,
+        {
+          prefix: "/sources"
+        }
+      );
+
+      await instance.register(
+        treeRoutes,
+        {
+          prefix: "/tree"
+        }
+      );
     }
   );
 
+  /*
+   * Search and administrative coverage.
+   */
   await app.register(
-    districtRoutes,
-    {
-      prefix: "/districts"
+    async function discoveryRoutes(instance) {
+      registerCachePolicy(
+        instance,
+        "search"
+      );
+
+      await instance.register(
+        searchRoutes,
+        {
+          prefix: "/search"
+        }
+      );
+
+      await instance.register(
+        coverageRoutes,
+        {
+          prefix: "/coverage"
+        }
+      );
     }
   );
 
+  /*
+   * Operational delivery data.
+   *
+   * Delivery routes manage their own no-store
+   * policy and conditional request protection.
+   */
   await app.register(
-    administrativePostRoutes,
+    deliveryRoutes,
     {
-      prefix:
-        "/administrative-posts"
+      prefix: "/delivery",
+
+      repository:
+        options.deliveryRepository ??
+        new PrismaDeliveryRepository(prisma)
     }
   );
-
-  await app.register(
-    localityRoutes,
-    {
-      prefix: "/localities"
-    }
-  );
-
-  await app.register(
-    sourceRoutes,
-    {
-      prefix: "/sources"
-    }
-  );
-
-  await app.register(
-    searchRoutes,
-    {
-      prefix: "/search"
-    }
-  );
-
-  await app.register(
-    treeRoutes,
-    {
-      prefix: "/tree"
-    }
-  );
-
-  await app.register(
-    coverageRoutes,
-    {
-      prefix: "/coverage"
-    }
-  );
-
-  await app.register(
-  deliveryRoutes,
-  {
-    prefix: "/delivery",
-
-    repository:
-      options.deliveryRepository ??
-      new PrismaDeliveryRepository(prisma)
-  }
-);
 }
